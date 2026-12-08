@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEOMÁTICA.PE | Inteligencia Artificial Aplicada a la Geomática</title>
+  <meta name="description" content="Plataforma educativa y tecnológica sobre Inteligencia Artificial aplicada a la Geomática, SIG, Teledetección, Topografía y Análisis Territorial en Latinoamérica." />
+  <meta name="keywords" content="Geomática, Inteligencia Artificial, SIG, GIS, Teledetección, Sentinel-2, Machine Learning, Deep Learning, Google Earth Engine, QGIS, GEOMÁTICA.PE" />
+  <meta name="author" content="GEOMÁTICA.PE" />
+  <!-- Open Graph / Social Media -->
+  <meta property="og:title" content="GEOMÁTICA.PE | Inteligencia Artificial Aplicada a la Geomática" />
+  <meta property="og:description" content="Innovación, automatización y análisis inteligente del territorio mediante IA, SIG y Teledetección." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.geomatica.pe" />
+  <!-- Favicon SVG embebido -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050b18'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2300d2ff' stroke-width='2.5' stroke-dasharray='6 3'/%3E%3Cpolygon points='32,12 48,32 32,52 16,32' fill='none' stroke='%2300d2ff' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%2300d2ff'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            space: '#050b18',
+            techblue: '#0f2547',
+            cyber: '#00d2ff',
+            cyberdark: '#0099cc',
+            slatebg: '#091326',
+          },
+          boxShadow: {
+            'neon': '0 0 20px rgba(0, 210, 255, 0.25)',
+            'neon-strong': '0 0 30px rgba(0, 210, 255, 0.45)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Estilos complementarios mínimos para scrollbars y utilidades de glassmorphism */
+    body {
+      background-color: #050b18;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050b18;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #0f2547;
+      border-radius: 9999px;
+      border: 1px solid rgba(0, 210, 255, 0.3);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00d2ff;
+    }
+    .glass-panel {
+      background: rgba(9, 19, 38, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 210, 255, 0.16);
+    }
+    .glass-nav {
+      background: rgba(5, 11, 24, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(0, 210, 255, 0.18);
+    }
+    .grid-bg {
+      background-size: 44px 44px;
+      background-image:
+        linear-gradient(to right, rgba(0, 210, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 210, 255, 0.04) 1px, transparent 1px);
+    }
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(400%); }
+    }
+    .animate-scan {
+      animation: scanline 4.5s linear infinite;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyber selection:text-space grid-bg">
+
+  <!-- CANVAS DE FONDO INTERACTIVO (Curvas topográficas + Red neuronal + Retícula) -->
+  <canvas id="bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-65"></canvas>
+
+  <!-- NOTIFICACIÓN TOAST FLOTANTE (Reemplazo seguro de alert) -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+    <div class="glass-panel border border-cyber/50 text-white px-4 py-3 rounded-xl shadow-neon flex items-center gap-3 max-w-sm">
+      <span class="w-2.5 h-2.5 rounded-full bg-cyber animate-ping"></span>
+      <p id="toast-message" class="text-sm font-medium text-slate-100"></p>
+    </div>
+  </div>
+
+  <!-- NAVEGACIÓN PRINCIPAL FIJA -->
+  <header class="fixed top-0 inset-x-0 z-40 glass-nav transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 md:h-20">
+        <!-- Logo GEOMÁTICA.PE -->
+        <a href="#inicio" class="flex items-center gap-3 group focus:outline-none">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-techblue to-space border border-cyber/50 flex items-center justify-center shadow-neon group-hover:shadow-neon-strong transition">
+            <svg class="w-6 h-6 text-cyber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" stroke-dasharray="4 2" />
+              <polygon points="12,4 19,12 12,20 5,12" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-extrabold tracking-wider text-base sm:text-lg text-white leading-none">
+              GEOMÁTICA<span class="text-cyber">.PE</span>
+            </span>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-cyan-300/80 mt-1">
+              GeoAI &amp; Earth Intelligence
+            </span>
+          </div>
+        </a>
+
+        <!-- Menú Desktop -->
+        <nav class="hidden lg:flex items-center gap-1 xl:gap-2 text-sm font-medium">
+          <a href="#que-es" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Fundamentos</a>
+          <a href="#aplicaciones" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Aplicaciones</a>
+          <a href="#tecnologias" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Tecnologías</a>
+          <a href="#flujo" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Pipeline IA</a>
+          <a href="#casos" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Casos Prácticos</a>
+          <a href="#beneficios" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Beneficios</a>
+          <a href="#recursos" class="nav-link px-3 py-2 rounded-lg text-slate-300 hover:text-cyber hover:bg-techblue/40 transition">Recursos</a>
+        </nav>
+
+        <!-- Botón CTA y Hamburguesa Móvil -->
+        <div class="flex items-center gap-3">
+          <a href="#casos" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyber/15 hover:bg-cyber/25 text-cyber border border-cyber/40 text-xs font-mono font-semibold transition shadow-neon">
+            <span class="w-2 h-2 rounded-full bg-cyber animate-pulse"></span>
+            SIMULADOR GEO-IA
+          </a>
+          <button id="mobile-menu-btn" aria-label="Abrir menú de navegación" class="lg:hidden p-2.5 rounded-xl bg-techblue/60 border border-cyber/30 text-slate-200 hover:text-cyber focus:outline-none">
+            <svg id="menu-icon-open" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <svg id="menu-icon-close" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menú Desplegable Móvil -->
+    <div id="mobile-menu" class="hidden lg:hidden glass-panel border-t border-cyber/20 px-4 pt-3 pb-5 space-y-1">
+      <a href="#inicio" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Inicio</a>
+      <a href="#que-es" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">¿Qué es la IA en Geomática?</a>
+      <a href="#aplicaciones" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">10 Aplicaciones Clave</a>
+      <a href="#tecnologias" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Tecnologías y Herramientas</a>
+      <a href="#flujo" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Flujo de Trabajo GeoAI</a>
+      <a href="#casos" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Casos Prácticos Interactivos</a>
+      <a href="#beneficios" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Beneficios Estratégicos</a>
+      <a href="#recursos" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-slate-200 hover:bg-techblue/60 hover:text-cyber font-medium">Recursos y Aprendizaje</a>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="relative z-10 pt-20">
+
+    <!-- ========================================================= -->
+    <!-- 1. PORTADA PRINCIPAL (HERO SECTION)                       -->
+    <!-- ========================================================= -->
+    <section id="inicio" class="relative min-h-[90vh] flex items-center py-12 sm:py-20 overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          
+          <!-- Columna Izquierda: Copy & CTAs -->
+          <div class="lg:col-span-6 space-y-6 text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-techblue/70 border border-cyber/40 text-cyber text-xs font-mono tracking-wide">
+              <span class="w-2 h-2 rounded-full bg-cyber animate-ping"></span>
+              <span>PLATAFORMA EDUCATIVA Y TECNOLÓGICA • LATINOAMÉRICA</span>
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.12]">
+              Inteligencia Artificial en <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyber via-cyan-300 to-blue-400">Geomática</span>
+            </h1>
+
+            <p class="text-lg sm:text-xl font-semibold text-cyan-200">
+              El futuro del análisis geoespacial ya está aquí.
+            </p>
+
+            <p class="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0">
+              Innovación, automatización y análisis inteligente del territorio. Descubre cómo el Machine Learning, el Deep Learning y la Visión Computacional potencian los SIG, la teledetección satelital, los levantamientos con drones y la gestión ambiental en los Andes, la Amazonía y las costas latinoamericanas.
+            </p>
+
+            <!-- Botones Principales -->
+            <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+              <a href="#tecnologias" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-cyber hover:bg-cyan-300 text-space font-bold text-sm sm:text-base transition shadow-neon-strong flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                Explorar tecnologías
+              </a>
+              <a href="#aplicaciones" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-techblue/70 hover:bg-techblue text-white border border-cyber/40 font-semibold text-sm sm:text-base transition flex items-center justify-center gap-2">
+                <svg class="w-5 h-5 text-cyber" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                Conocer aplicaciones
+              </a>
+            </div>
+
+            <!-- Telemetría / Indicadores rápidos -->
+            <div class="grid grid-cols-3 gap-3 pt-4 border-t border-slate-800/80 max-w-lg mx-auto lg:mx-0">
+              <div>
+                <p class="text-xl sm:text-2xl font-extrabold text-cyber font-mono">10m - 30cm</p>
+                <p class="text-xs text-slate-400">Resolución Sentinel / UAV</p>
+              </div>
+              <div>
+                <p class="text-xl sm:text-2xl font-extrabold text-white font-mono">+94.5%</p>
+                <p class="text-xs text-slate-400">Precisión Segmentación DL</p>
+              </div>
+              <div>
+                <p class="text-xl sm:text-2xl font-extrabold text-cyber font-mono">100x</p>
+                <p class="text-xs text-slate-400">Velocidad Cartográfica</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Visualización Interactiva 3D Terreno + Satélite + Red Neuronal -->
+          <div class="lg:col-span-6">
+            <div class="glass-panel rounded-2xl p-4 sm:p-6 border border-cyber/30 shadow-neon relative overflow-hidden">
+              <!-- Barra superior estilo consola geoespacial -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-cyber/20 text-xs font-mono">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span class="text-cyan-300">SAT-SCAN // SENTINEL-2 + U-NET</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="toggle-hero-layer" class="px-2.5 py-1 rounded bg-cyber/20 hover:bg-cyber/30 text-cyber border border-cyber/40 transition">
+                    Capa: <span id="hero-layer-label">Terreno + Red Neuronal</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Canvas Interactivo Terreno 3D Isométrico + Satélite -->
+              <div class="relative w-full h-72 sm:h-80 md:h-96 rounded-xl overflow-hidden bg-[#040914] border border-slate-800">
+                <canvas id="hero-terrain-canvas" class="w-full h-full block"></canvas>
+                <!-- HUD superpuesto -->
+                <div class="absolute bottom-3 left-3 right-3 flex flex-wrap justify-between items-center gap-2 pointer-events-none text-[11px] font-mono">
+                  <span class="px-2.5 py-1 rounded bg-space/85 border border-cyber/30 text-cyan-200">
+                    LAT: -12.0464° | LON: -77.0428° (WGS84)
+                  </span>
+                  <span class="px-2.5 py-1 rounded bg-space/85 border border-emerald-500/30 text-emerald-300">
+                    INFERENCIA: ACTIVA (GPU TENSOR)
+                  </span>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-400 mt-3 flex items-center justify-between">
+                <span>Mueve el cursor o toca el modelo para rotar la malla topográfica y las sinapsis espectrales.</span>
+                <span class="text-cyber font-mono hidden sm:inline">DEM + NDVI + CNN</span>
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. ¿QUÉ ES LA IA EN GEOMÁTICA?                            -->
+    <!-- ========================================================= -->
+    <section id="que-es" class="py-16 sm:py-24 relative">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-14">
+          <span class="text-xs font-mono uppercase tracking-widest text-cyber">01 // FUNDAMENTOS CONCEPTUALES</span>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+            ¿Qué es la Inteligencia Artificial en Geomática?
+          </h2>
+          <p class="text-slate-300 mt-4 text-base sm:text-lg leading-relaxed">
+            La <strong class="text-white">GeoAI (Geospatial Artificial Intelligence)</strong> es la convergencia entre la ciencia de datos espaciales, los Sistemas de Información Geográfica (SIG), la teledetección y los algoritmos de aprendizaje automático para extraer conocimiento accionable de la superficie terrestre a escala masiva.
+          </p>
+        </div>
+
+        <!-- Sinergia: IA + SIG + Teledetección + Análisis Espacial -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-14">
+          <div class="glass-panel rounded-2xl p-6 hover:border-cyber/50 transition group">
+            <div class="w-12 h-12 rounded-xl bg-techblue flex items-center justify-center text-cyber mb-4 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">SIG Inteligentes</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Evolución de los SIG tradicionales hacia plataformas predictivas capaces de automatizar digitalización vectorial, topología y modelamiento espacial multicriterio.
+            </p>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-6 hover:border-cyber/50 transition group">
+            <div class="w-12 h-12 rounded-xl bg-techblue flex items-center justify-center text-cyber mb-4 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">Teledetección Avanzada</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Explotación de cubos de datos multiespectrales, hiperespectrales y radar (SAR) para identificar patrones biofísicos invisibles al ojo humano.
+            </p>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-6 hover:border-cyber/50 transition group">
+            <div class="w-12 h-12 rounded-xl bg-techblue flex items-center justify-center text-cyber mb-4 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">Análisis Espacial</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Incorporación de autocorrelación espacial, vecindad geográfica y topografía (pendiente, orientación, curvatura) dentro de las arquitecturas neuronales.
+            </p>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-6 hover:border-cyber/50 transition group">
+            <div class="w-12 h-12 rounded-xl bg-techblue flex items-center justify-center text-cyber mb-4 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">Automatización Total</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Procesamiento continuo de petabytes de observación terrestre en la nube para generar alertas tempranas y cartografía actualizada en tiempo casi real.
+            </p>
+          </div>
+        </div>
+
+        <!-- Comparador Interactivo: Machine Learning vs Deep Learning vs Computer Vision -->
+        <div class="glass-panel rounded-2xl p-6 sm:p-8 border border-cyber/30">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+            <div>
+              <h3 class="text-xl sm:text-2xl font-bold text-white">Paradigmas de IA en el Análisis Geoespacial</h3>
+              <p class="text-sm text-slate-400 mt-1">Selecciona cada paradigma para explorar sus algoritmos, insumos y aplicaciones en Geomática.</p>
+            </div>
+            <!-- Pestañas Interactivas -->
+            <div class="flex flex-wrap gap-2" role="tablist">
+              <button data-paradigm="ml" class="paradigm-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyber text-space transition shadow-neon">
+                Machine Learning
+              </button>
+              <button data-paradigm="dl" class="paradigm-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 hover:text-cyber border border-cyber/30 transition">
+                Deep Learning
+              </button>
+              <button data-paradigm="cv" class="paradigm-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 hover:text-cyber border border-cyber/30 transition">
+                Computer Vision
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Dinámico del Paradigma Seleccionado -->
+          <div id="paradigm-content" class="pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <!-- Se rellena vía JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 3. PRINCIPALES APLICACIONES (10 TARJETAS INTERACTIVAS)     -->
+    <!-- ========================================================= -->
+    <section id="aplicaciones" class="py-16 sm:py-24 bg-slatebg/50 border-y border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-widest text-cyber">02 // SOLUCIONES TERRITORIALES</span>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+              Principales Aplicaciones de la IA en Geomática
+            </h2>
+            <p class="text-slate-300 mt-3 max-w-2xl">
+              Explora los 10 campos de mayor impacto en Latinoamérica. Haz clic en cualquier tarjeta para inspeccionar sensores, modelos neuronales y casos regionales.
+            </p>
+          </div>
+
+          <!-- Filtros de Categoría -->
+          <div class="flex flex-wrap gap-2">
+            <button data-app-filter="all" class="app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-cyber text-space transition">
+              Todas (10)
+            </button>
+            <button data-app-filter="ambiental" class="app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+              Ambiental &amp; Bosques
+            </button>
+            <button data-app-filter="riesgos" class="app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+              Riesgos &amp; Clima
+            </button>
+            <button data-app-filter="cartografia" class="app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+              Cartografía &amp; UAV
+            </button>
+          </div>
+        </div>
+
+        <!-- Grid de 10 Tarjetas Interactivas -->
+        <div id="applications-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
+          <!-- Renderizado dinámico mediante JavaScript -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 4. TECNOLOGÍAS Y HERRAMIENTAS                             -->
+    <!-- ========================================================= -->
+    <section id="tecnologias" class="py-16 sm:py-24">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <span class="text-xs font-mono uppercase tracking-widest text-cyber">03 // ECOSISTEMA TECNOLÓGICO</span>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+            Tecnologías y Herramientas GeoAI
+          </h2>
+          <p class="text-slate-300 mt-3">
+            Stack moderno de software libre, plataformas cloud y frameworks de aprendizaje profundo que impulsan la ingeniería geomática actual.
+          </p>
+        </div>
+
+        <!-- Filtros del Stack -->
+        <div class="flex flex-wrap justify-center gap-2 mb-10">
+          <button data-tech-filter="all" class="tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-cyber text-space transition">
+            Todo el Ecosistema (8)
+          </button>
+          <button data-tech-filter="sig" class="tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            Software SIG &amp; Cloud
+          </button>
+          <button data-tech-filter="python" class="tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            Python &amp; Librerías Espaciales
+          </button>
+          <button data-tech-filter="dl" class="tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            Frameworks ML / Deep Learning
+          </button>
+        </div>
+
+        <!-- Grid de Herramientas -->
+        <div id="tech-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Renderizado dinámico mediante JavaScript -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 5. FLUJO DE TRABAJO (DIAGRAMA PIPELINE INTERACTIVO)       -->
+    <!-- ========================================================= -->
+    <section id="flujo" class="py-16 sm:py-24 bg-slatebg/50 border-y border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <span class="text-xs font-mono uppercase tracking-widest text-cyber">04 // ARQUITECTURA DE PROCESAMIENTO</span>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+            Flujo de Trabajo de IA Geoespacial
+          </h2>
+          <p class="text-slate-300 mt-3">
+            Haz clic en cada etapa del pipeline para analizar sus operaciones técnicas, formatos estándar y criterios de validación espacial.
+          </p>
+        </div>
+
+        <!-- Nodos Interactivos del Pipeline (6 Etapas) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-8">
+          <button data-step="0" class="pipeline-step-btn glass-panel p-4 rounded-2xl border-2 border-cyber bg-techblue/60 text-left transition relative group">
+            <span class="text-xs font-mono text-cyber font-bold">ETAPA 01</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Datos Geoespaciales</h3>
+            <p class="text-[11px] text-slate-300 mt-1">Satélite, UAV, LiDAR, Vector</p>
+          </button>
+
+          <button data-step="1" class="pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group">
+            <span class="text-xs font-mono text-slate-400 group-hover:text-cyber font-bold">ETAPA 02</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Preprocesamiento</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Calibración, Tiling, Índices</p>
+          </button>
+
+          <button data-step="2" class="pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group">
+            <span class="text-xs font-mono text-slate-400 group-hover:text-cyber font-bold">ETAPA 03</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Entrenamiento IA</h3>
+            <p class="text-[11px] text-slate-400 mt-1">ML / CNN / Hiperparámetros</p>
+          </button>
+
+          <button data-step="3" class="pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group">
+            <span class="text-xs font-mono text-slate-400 group-hover:text-cyber font-bold">ETAPA 04</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Análisis Espacial</h3>
+            <p class="text-[11px] text-slate-400 mt-1">Inferencia y Post-proceso</p>
+          </button>
+
+          <button data-step="4" class="pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group">
+            <span class="text-xs font-mono text-slate-400 group-hover:text-cyber font-bold">ETAPA 05</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Validación</h3>
+            <p class="text-[11px] text-slate-400 mt-1">IoU, Kappa, F1, RMSE</p>
+          </button>
+
+          <button data-step="5" class="pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group">
+            <span class="text-xs font-mono text-slate-400 group-hover:text-cyber font-bold">ETAPA 06</span>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-1">Resultados Cartográficos</h3>
+            <p class="text-[11px] text-slate-400 mt-1">GeoTIFF, GeoJSON, WebGIS</p>
+          </button>
+        </div>
+
+        <!-- Panel Detallado de la Etapa Activa -->
+        <div id="pipeline-detail-panel" class="glass-panel rounded-2xl p-6 sm:p-8 border border-cyber/40 shadow-neon">
+          <!-- Renderizado dinámico mediante JavaScript -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 6. CASOS PRÁCTICOS (SIMULADOR INTERACTIVO + CÓDIGO REAL)  -->
+    <!-- ========================================================= -->
+    <section id="casos" class="py-16 sm:py-24">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <span class="text-xs font-mono uppercase tracking-widest text-cyber">05 // LABORATORIO GEOESPACIAL INTERACTIVO</span>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+            Casos Prácticos Aplicados en Latinoamérica
+          </h2>
+          <p class="text-slate-300 mt-3">
+            Selecciona un caso real, desliza el comparador espectral para observar la inferencia del modelo IA sobre el territorio e inspecciona el código reproducible.
+          </p>
+        </div>
+
+        <!-- Selector de los 5 Casos Prácticos -->
+        <div class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8">
+          <button data-case="0" class="case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-cyber text-space shadow-neon transition">
+            1. Cobertura Sentinel-2
+          </button>
+          <button data-case="1" class="case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            2. Detección de Deforestación
+          </button>
+          <button data-case="2" class="case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            3. Áreas Inundables (SAR)
+          </button>
+          <button data-case="3" class="case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            4. Predicción Ambiental
+          </button>
+          <button data-case="4" class="case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition">
+            5. Análisis NDVI + IA
+          </button>
+        </div>
+
+        <!-- Contenedor Principal del Caso Práctico Activo -->
+        <div class="glass-panel rounded-2xl p-5 sm:p-8 border border-cyber/35 shadow-neon">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Izquierda: Visor Canvas Comparador Antes / Después IA -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span id="case-badge" class="text-xs font-mono text-cyber uppercase">CASO 01 // CLASIFICACIÓN LULC</span>
+                  <h3 id="case-title" class="text-xl sm:text-2xl font-bold text-white mt-0.5">
+                    Clasificación de Cobertura Terrestre con Sentinel-2
+                  </h3>
+                </div>
+                <span id="case-location" class="px-3 py-1 rounded-full bg-techblue border border-cyber/30 text-xs font-mono text-cyan-200">
+                  Cuenca del Mantaro, Perú
+                </span>
+              </div>
+
+              <!-- Canvas Comparador Interactivo -->
+              <div class="relative rounded-xl overflow-hidden border border-cyber/40 bg-[#040812] select-none">
+                <canvas id="case-simulator-canvas" class="w-full h-64 sm:h-80 block cursor-ew-resize"></canvas>
+                
+                <!-- Etiquetas Izquierda / Derecha -->
+                <div class="absolute top-3 left-3 px-2.5 py-1 rounded bg-space/85 border border-slate-700 text-[11px] font-mono text-slate-200 pointer-events-none">
+                  <span id="case-left-label">Imagen Satelital RGB</span>
+                </div>
+                <div class="absolute top-3 right-3 px-2.5 py-1 rounded bg-space/85 border border-cyber/50 text-[11px] font-mono text-cyber pointer-events-none">
+                  <span id="case-right-label">Clasificación IA (U-Net)</span>
+                </div>
+              </div>
+
+              <!-- Control Deslizante (Slider) para dispositivos táctiles y desktop -->
+              <div class="bg-space/80 p-3.5 rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3">
+                <label for="case-split-slider" class="text-xs font-mono text-cyan-300 whitespace-nowrap">
+                  DIVISOR ESPECTRAL (<span id="slider-pct">50</span>%):
+                </label>
+                <input id="case-split-slider" type="range" min="5" max="95" value="50" class="w-full accent-cyan-400 cursor-pointer" />
+              </div>
+
+              <!-- Leyenda de Clases del Caso Activo -->
+              <div id="case-legend" class="flex flex-wrap gap-3 pt-1">
+                <!-- Generado vía JS -->
+              </div>
+            </div>
+
+            <!-- Derecha: Explicación Técnica + Métricas + Snippet Código -->
+            <div class="lg:col-span-5 space-y-5">
+              <div class="bg-space/70 rounded-xl p-4 border border-slate-800 space-y-3">
+                <h4 class="text-sm font-mono uppercase text-cyber font-semibold">Metodología &amp; Arquitectura</h4>
+                <p id="case-description" class="text-sm text-slate-300 leading-relaxed"></p>
+                
+                <div id="case-metrics" class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800">
+                  <!-- Métricas dinámicas -->
+                </div>
+              </div>
+
+              <!-- Bloque de Código Python / GEE Copiable -->
+              <div class="bg-[#030711] rounded-xl border border-slate-800 overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-2.5 bg-techblue/50 border-b border-slate-800">
+                  <span id="case-code-lang" class="text-xs font-mono text-cyan-300">python // rasterio + torch</span>
+                  <button id="copy-case-code" class="text-xs font-mono px-2.5 py-1 rounded bg-cyber/20 hover:bg-cyber/30 text-cyber border border-cyber/40 transition">
+                    Copiar código
+                  </button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="case-code-block"></code></pre>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 7. BENEFICIOS DE LA IA EN GEOMÁTICA                       -->
+    <!-- ========================================================= -->
+    <section id="beneficios" class="py-16 sm:py-24 bg-slatebg/50 border-y border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          
+          <!-- Lista de 5 Beneficios Clave -->
+          <div class="lg:col-span-7 space-y-6">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-cyber">06 // IMPACTO ESTRATÉGICO</span>
+              <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+                Beneficios de la IA en Geomática
+              </h2>
+              <p class="text-slate-300 mt-3">
+                La integración de modelos inteligentes redefine los estándares de productividad, precisión y escalabilidad en proyectos de ingeniería, catastro y medio ambiente.
+              </p>
+            </div>
+
+            <div class="space-y-4">
+              <div class="glass-panel p-4 sm:p-5 rounded-xl flex items-start gap-4">
+                <div class="w-10 h-10 rounded-lg bg-cyber/20 border border-cyber/40 text-cyber flex items-center justify-center font-mono font-bold shrink-0">01</div>
+                <div>
+                  <h3 class="text-base sm:text-lg font-bold text-white">Automatización de Procesos Repetitivos</h3>
+                  <p class="text-sm text-slate-300 mt-1">Elimina cientos de horas de fotointerpretación y vectorización manual de edificaciones, vías, parcelas agrícolas y cuerpos de agua.</p>
+                </div>
+              </div>
+
+              <div class="glass-panel p-4 sm:p-5 rounded-xl flex items-start gap-4">
+                <div class="w-10 h-10 rounded-lg bg-cyber/20 border border-cyber/40 text-cyber flex items-center justify-center font-mono font-bold shrink-0">02</div>
+                <div>
+                  <h3 class="text-base sm:text-lg font-bold text-white">Mayor Eficiencia en el Análisis Espacial</h3>
+                  <p class="text-sm text-slate-300 mt-1">Reduce tiempos de entrega de cartografía temática de semanas a minutos manteniendo criterios objetivos y reproducibles.</p>
+                </div>
+              </div>
+
+              <div class="glass-panel p-4 sm:p-5 rounded-xl flex items-start gap-4">
+                <div class="w-10 h-10 rounded-lg bg-cyber/20 border border-cyber/40 text-cyber flex items-center justify-center font-mono font-bold shrink-0">03</div>
+                <div>
+                  <h3 class="text-base sm:text-lg font-bold text-white">Procesamiento de Grandes Volúmenes (Big Earth Data)</h3>
+                  <p class="text-sm text-slate-300 mt-1">Capacidad de analizar series temporales multianuales a escala nacional o continental combinando constelaciones Sentinel, Landsat y Planet.</p>
+                </div>
+              </div>
+
+              <div class="glass-panel p-4 sm:p-5 rounded-xl flex items-start gap-4">
+                <div class="w-10 h-10 rounded-lg bg-cyber/20 border border-cyber/40 text-cyber flex items-center justify-center font-mono font-bold shrink-0">04</div>
+                <div>
+                  <h3 class="text-base sm:text-lg font-bold text-white">Detección de Patrones Complejos No Lineales</h3>
+                  <p class="text-sm text-slate-300 mt-1">Identifica correlaciones sutiles entre topografía, clima, firmas espectrales y textura espacial imposibles de modelar con álgebra de mapas clásica.</p>
+                </div>
+              </div>
+
+              <div class="glass-panel p-4 sm:p-5 rounded-xl flex items-start gap-4">
+                <div class="w-10 h-10 rounded-lg bg-cyber/20 border border-cyber/40 text-cyber flex items-center justify-center font-mono font-bold shrink-0">05</div>
+                <div>
+                  <h3 class="text-base sm:text-lg font-bold text-white">Apoyo a la Toma de Decisiones Territoriales</h3>
+                  <p class="text-sm text-slate-300 mt-1">Provee evidencia geoespacial oportuna para gestión de riesgos de desastres, ordenamiento territorial, seguridad alimentaria y conservación.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Gráfico Comparativo de Rendimiento -->
+          <div class="lg:col-span-5">
+            <div class="glass-panel rounded-2xl p-6 sm:p-8 border border-cyber/35 shadow-neon space-y-6">
+              <div>
+                <span class="text-xs font-mono text-cyber uppercase">BENCHMARK OPERATIVO</span>
+                <h3 class="text-xl font-bold text-white mt-1">Método Tradicional vs. Flujo GeoAI</h3>
+                <p class="text-xs text-slate-400 mt-1">Comparativa estimada sobre mapeo de cobertura y detección de infraestructura en 10,000 km².</p>
+              </div>
+
+              <!-- Barras Comparativas -->
+              <div class="space-y-5">
+                <div>
+                  <div class="flex justify-between text-xs font-mono mb-1.5">
+                    <span class="text-slate-300">Velocidad de Procesamiento</span>
+                    <span class="text-cyber font-bold">96% más rápido</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                      <div class="bg-gradient-to-r from-blue-500 to-cyber h-2.5 rounded-full" style="width: 96%"></div>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                      <div class="bg-slate-500 h-2 rounded-full" style="width: 18%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-mono mb-1.5">
+                    <span class="text-slate-300">Consistencia &amp; Reproducibilidad</span>
+                    <span class="text-cyber font-bold">98.2%</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                      <div class="bg-gradient-to-r from-blue-500 to-cyber h-2.5 rounded-full" style="width: 98%"></div>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                      <div class="bg-slate-500 h-2 rounded-full" style="width: 64%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-mono mb-1.5">
+                    <span class="text-slate-300">Capacidad Multitemporal (Series)</span>
+                    <span class="text-cyber font-bold">94.0%</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                      <div class="bg-gradient-to-r from-blue-500 to-cyber h-2.5 rounded-full" style="width: 94%"></div>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                      <div class="bg-slate-500 h-2 rounded-full" style="width: 25%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-mono mb-1.5">
+                    <span class="text-slate-300">Escalabilidad Regional / Nacional</span>
+                    <span class="text-cyber font-bold">99.0%</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                      <div class="bg-gradient-to-r from-blue-500 to-cyber h-2.5 rounded-full" style="width: 99%"></div>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                      <div class="bg-slate-500 h-2 rounded-full" style="width: 22%"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-6 pt-3 border-t border-slate-800 text-xs font-mono">
+                <span class="flex items-center gap-2 text-cyan-300">
+                  <span class="w-3 h-3 rounded-sm bg-cyber inline-block"></span> Enfoque GeoAI
+                </span>
+                <span class="flex items-center gap-2 text-slate-400">
+                  <span class="w-3 h-3 rounded-sm bg-slate-500 inline-block"></span> Fotointerpretación Manual
+                </span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 8. RECURSOS Y APRENDIZAJE                                 -->
+    <!-- ========================================================= -->
+    <section id="recursos" class="py-16 sm:py-24">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <span class="text-xs font-mono uppercase tracking-widest text-cyber">07 // COMUNIDAD &amp; DOCUMENTACIÓN</span>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">
+            Recursos y Aprendizaje Abierto
+          </h2>
+          <p class="text-slate-300 mt-3">
+            Accede directamente a documentación oficial, plataformas gratuitas en la nube, datasets abiertos y repositorios especializados para iniciar tus proyectos de IA en Geomática.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          
+          <!-- Recurso 1 -->
+          <a href="https://earthengine.google.com/" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-cyber/15 text-cyber font-mono text-xs">CLOUD COMPUTING</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">Google Earth Engine (GEE)</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Catálogo petabyte de imágenes satelitales (Sentinel, Landsat, MODIS) con API en Python y JavaScript y clasificadores ML integrados.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">earthengine.google.com →</span>
+          </a>
+
+          <!-- Recurso 2 -->
+          <a href="https://qgis.org/" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 font-mono text-xs">SIG OPEN SOURCE</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">QGIS &amp; Plugins Deep Learning</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Software SIG líder de código abierto con complementos como Deepness, SCP (Semi-Automatic Classification) y Dzetsaka para inferencia raster.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">qgis.org →</span>
+          </a>
+
+          <!-- Recurso 3 -->
+          <a href="https://torchgeo.readthedocs.io/" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-purple-500/15 text-purple-300 font-mono text-xs">DEEP LEARNING GEO</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">TorchGeo (PyTorch Geospatial)</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Librería oficial de PyTorch diseñada para datasets geoespaciales, muestreo espacial, modelos preentrenados multiespectrales y segmentación.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">torchgeo.readthedocs.io →</span>
+          </a>
+
+          <!-- Recurso 4 -->
+          <a href="https://rasterio.readthedocs.io/" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-amber-500/15 text-amber-300 font-mono text-xs">PYTHON RASTER I/O</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">Rasterio &amp; GeoPandas Docs</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Documentación esencial para lectura/escritura de GeoTIFF como arreglos NumPy y manipulación de geometrías vectoriales en flujos ML.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">rasterio.readthedocs.io →</span>
+          </a>
+
+          <!-- Recurso 5 -->
+          <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-cyan-500/15 text-cyan-300 font-mono text-xs">GPU GRATUITA</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">Google Colaboratory + geemap</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Entorno Jupyter en la nube con acceso gratuito a GPUs para entrenar redes neuronales geoespaciales e integrar mapas interactivos con geemap.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">colab.research.google.com →</span>
+          </a>
+
+          <!-- Recurso 6 -->
+          <a href="https://github.com/opengeos/segment-geospatial" target="_blank" rel="noopener noreferrer" class="glass-panel rounded-2xl p-6 hover:border-cyber/60 hover:-translate-y-1 transition group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-2.5 py-1 rounded bg-pink-500/15 text-pink-300 font-mono text-xs">REPOSITORIO GITHUB</span>
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-cyber transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </div>
+              <h3 class="text-lg font-bold text-white group-hover:text-cyber transition">Segment-Geospatial (SamGeo)</h3>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Paquete abierto que adapta Segment Anything Model (SAM) para segmentar automáticamente parcelas, techos y árboles en imágenes satelitales.
+              </p>
+            </div>
+            <span class="text-xs font-mono text-cyan-300 mt-5 inline-block">github.com/opengeos →</span>
+          </a>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 9. SECCIÓN FINAL / CTA INSTITUCIONAL GEOMÁTICA.PE         -->
+    <!-- ========================================================= -->
+    <section class="py-16 sm:py-24 relative overflow-hidden">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="glass-panel rounded-3xl p-8 sm:p-14 border border-cyber/45 shadow-neon-strong text-center relative overflow-hidden">
+          <!-- Resplandor decorativo -->
+          <div class="absolute -top-24 -left-24 w-64 h-64 bg-cyber/15 rounded-full blur-3xl pointer-events-none"></div>
+          <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-blue-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-techblue border border-cyber/40 text-cyber text-xs font-mono mb-6">
+            <span>INNOVACIÓN GEOESPACIAL • PERÚ &amp; LATINOAMÉRICA</span>
+          </div>
+
+          <h2 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+            GEOMÁTICA<span class="text-cyber">.PE</span>
+          </h2>
+
+          <p class="text-xl sm:text-2xl font-medium text-cyan-200 mt-6 max-w-3xl mx-auto leading-relaxed">
+            “Transformamos datos geoespaciales en conocimiento para tomar mejores decisiones”
+          </p>
+
+          <p class="text-sm sm:text-base text-slate-300 mt-4 max-w-2xl mx-auto">
+            Impulsamos la formación especializada, la investigación aplicada y el desarrollo de soluciones tecnológicas en Sistemas de Información Geográfica, Teledetección, Fotogrametría con Drones e Inteligencia Artificial Territorial.
+          </p>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
+            <a href="#inicio" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-cyber hover:bg-cyan-300 text-space font-bold text-sm transition shadow-neon">
+              Volver al inicio
+            </a>
+            <button id="share-portal-btn" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-techblue/80 hover:bg-techblue text-white border border-cyber/40 font-semibold text-sm transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-cyber" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              Compartir plataforma
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="relative z-10 border-t border-slate-800/90 bg-[#030711] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-techblue border border-cyber/40 flex items-center justify-center text-cyber font-bold text-xs">
+          G.PE
+        </div>
+        <div>
+          <p class="text-sm font-bold text-white">GEOMÁTICA.PE</p>
+          <p class="text-xs text-slate-400">Inteligencia Artificial Aplicada a la Geomática</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-5 text-xs text-slate-400">
+        <a href="#que-es" class="hover:text-cyber transition">Fundamentos</a>
+        <a href="#aplicaciones" class="hover:text-cyber transition">Aplicaciones</a>
+        <a href="#tecnologias" class="hover:text-cyber transition">Tecnologías</a>
+        <a href="#flujo" class="hover:text-cyber transition">Flujo de Trabajo</a>
+        <a href="#casos" class="hover:text-cyber transition">Casos Prácticos</a>
+        <a href="#recursos" class="hover:text-cyber transition">Recursos</a>
+      </div>
+
+      <p class="text-xs text-slate-500 font-mono">
+        © 2026 GEOMÁTICA.PE • Todos los derechos reservados
+      </p>
+    </div>
+  </footer>
+
+  <!-- MODAL DE DETALLE TÉCNICO PARA LAS 10 APLICACIONES -->
+  <div id="app-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-space/80 backdrop-blur-md">
+    <div class="glass-panel border border-cyber/50 rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-neon-strong relative max-h-[90vh] overflow-y-auto">
+      <button id="close-app-modal" aria-label="Cerrar ventana" class="absolute top-4 right-4 p-2 rounded-xl bg-techblue/70 hover:bg-cyber hover:text-space text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <span id="modal-category" class="px-3 py-1 rounded-full bg-cyber/15 text-cyber font-mono text-xs uppercase">CATEGORÍA</span>
+      <h3 id="modal-title" class="text-2xl font-extrabold text-white mt-3">Título de Aplicación</h3>
+      <p id="modal-desc" class="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed"></p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+        <div class="bg-space/80 p-4 rounded-xl border border-slate-800">
+          <h4 class="text-xs font-mono text-cyber uppercase mb-1.5">Sensores e Insumos</h4>
+          <p id="modal-sensors" class="text-sm text-slate-200"></p>
+        </div>
+        <div class="bg-space/80 p-4 rounded-xl border border-slate-800">
+          <h4 class="text-xs font-mono text-cyber uppercase mb-1.5">Modelos y Arquitecturas IA</h4>
+          <p id="modal-models" class="text-sm text-slate-200"></p>
+        </div>
+      </div>
+
+      <div class="bg-techblue/40 p-4 rounded-xl border border-cyber/30 mt-4">
+        <h4 class="text-xs font-mono text-cyan-300 uppercase mb-1">Aplicación en Latinoamérica</h4>
+        <p id="modal-latam" class="text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SCRIPT PRINCIPAL: DATOS TÉCNICOS + VISUALIZACIONES CANVAS -->
+  <!-- ========================================================= -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      
+      // ---------------------------------------------------------
+      // 0. UTILIDAD DE NOTIFICACIÓN TOAST Y COPIA AL PORTAPAPELES
+      // ---------------------------------------------------------
+      const toastBox = document.getElementById('toast-box');
+      const toastMsg = document.getElementById('toast-message');
+      let toastTimeout;
+
+      function showToast(message) {
+        toastMsg.textContent = message;
+        toastBox.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          toastBox.classList.remove('translate-y-4', 'opacity-0');
+        });
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastBox.classList.add('translate-y-4', 'opacity-0');
+          setTimeout(() => toastBox.classList.add('hidden'), 300);
+        }, 3200);
+      }
+
+      function copyTextSafe(text, successMessage) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMessage);
+        } catch (err) {
+          showToast('No se pudo copiar automáticamente.');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      // ---------------------------------------------------------
+      // 1. NAVEGACIÓN MÓVIL RESPONSIVE
+      // ---------------------------------------------------------
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const iconOpen = document.getElementById('menu-icon-open');
+      const iconClose = document.getElementById('menu-icon-close');
+
+      mobileMenuBtn.addEventListener('click', () => {
+        const isHidden = mobileMenu.classList.contains('hidden');
+        mobileMenu.classList.toggle('hidden');
+        iconOpen.classList.toggle('hidden', !isHidden);
+        iconClose.classList.toggle('hidden', isHidden);
+      });
+
+      document.querySelectorAll('.mobile-nav-link').forEach(link => {
+        link.addEventListener('click', () => {
+          mobileMenu.classList.add('hidden');
+          iconOpen.classList.remove('hidden');
+          iconClose.classList.add('hidden');
+        });
+      });
+
+      // ---------------------------------------------------------
+      // 2. CANVAS DE FONDO: CURVAS TOPOGRÁFICAS + RED NEURONAL
+      // ---------------------------------------------------------
+      const bgCanvas = document.getElementById('bg-canvas');
+      const bgCtx = bgCanvas.getContext('2d');
+      let bgW, bgH;
+      let nodes = [];
+
+      function resizeBgCanvas() {
+        bgW = bgCanvas.width = window.innerWidth;
+        bgH = bgCanvas.height = window.innerHeight;
+        initNodes();
+      }
+
+      function initNodes() {
+        const count = Math.min(48, Math.floor((bgW * bgH) / 28000));
+        nodes = Array.from({ length: count }, () => ({
+          x: Math.random() * bgW,
+          y: Math.random() * bgH,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: Math.random() * 2 + 1.2
+        }));
+      }
+
+      let bgTime = 0;
+      function animateBgCanvas() {
+        bgTime += 0.008;
+        bgCtx.clearRect(0, 0, bgW, bgH);
+
+        // Dibujar curvas de nivel topográficas dinámicas sutiles
+        bgCtx.strokeStyle = 'rgba(0, 210, 255, 0.08)';
+        bgCtx.lineWidth = 1;
+        for (let i = 0; i < 6; i++) {
+          bgCtx.beginPath();
+          const baseY = (bgH / 6) * i + 60;
+          for (let x = 0; x <= bgW; x += 35) {
+            const y = baseY + Math.sin(x * 0.003 + bgTime + i) * 35 + Math.cos(x * 0.007 - bgTime) * 18;
+            if (x === 0) bgCtx.moveTo(x, y);
+            else bgCtx.lineTo(x, y);
+          }
+          bgCtx.stroke();
+        }
+
+        // Actualizar y dibujar nodos neuronales
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < 0 || n.x > bgW) n.vx *= -1;
+          if (n.y < 0 || n.y > bgH) n.vy *= -1;
+
+          bgCtx.fillStyle = 'rgba(0, 210, 255, 0.55)';
+          bgCtx.beginPath();
+          bgCtx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          bgCtx.fill();
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const m = nodes[j];
+            const dist = Math.hypot(n.x - m.x, n.y - m.y);
+            if (dist < 145) {
+              bgCtx.strokeStyle = `rgba(0, 210, 255, ${(1 - dist / 145) * 0.22})`;
+              bgCtx.lineWidth = 0.8;
+              bgCtx.beginPath();
+              bgCtx.moveTo(n.x, n.y);
+              bgCtx.lineTo(m.x, m.y);
+              bgCtx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(animateBgCanvas);
+      }
+
+      window.addEventListener('resize', resizeBgCanvas);
+      resizeBgCanvas();
+      animateBgCanvas();
+
+      // ---------------------------------------------------------
+      // 3. CANVAS HERO: TERRENO 3D ISOMÉTRICO + SATÉLITE + CAPAS IA
+      // ---------------------------------------------------------
+      const heroCanvas = document.getElementById('hero-terrain-canvas');
+      const heroCtx = heroCanvas.getContext('2d');
+      let heroMode = 0; // 0: Terreno + Red Neuronal, 1: Clasificación Espectral
+      let pointerOffset = { x: 0, y: 0 };
+
+      document.getElementById('toggle-hero-layer').addEventListener('click', () => {
+        heroMode = heroMode === 0 ? 1 : 0;
+        document.getElementById('hero-layer-label').textContent =
+          heroMode === 0 ? 'Terreno + Red Neuronal' : 'Segmentación Espectral IA';
+      });
+
+      heroCanvas.addEventListener('mousemove', (e) => {
+        const rect = heroCanvas.getBoundingClientRect();
+        pointerOffset.x = ((e.clientX - rect.left) / rect.width - 0.5) * 30;
+        pointerOffset.y = ((e.clientY - rect.top) / rect.height - 0.5) * 20;
+      });
+
+      heroCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          const rect = heroCanvas.getBoundingClientRect();
+          pointerOffset.x = ((e.touches[0].clientX - rect.left) / rect.width - 0.5) * 30;
+          pointerOffset.y = ((e.touches[0].clientY - rect.top) / rect.height - 0.5) * 20;
+        }
+      }, { passive: true });
+
+      let heroTick = 0;
+      function drawHeroTerrain() {
+        const rect = heroCanvas.getBoundingClientRect();
+        if (heroCanvas.width !== rect.width || heroCanvas.height !== rect.height) {
+          heroCanvas.width = rect.width;
+          heroCanvas.height = rect.height;
+        }
+        const w = heroCanvas.width;
+        const h = heroCanvas.height;
+        heroTick += 0.025;
+
+        heroCtx.clearRect(0, 0, w, h);
+
+        // Fondo espacial degradado
+        const grad = heroCtx.createRadialGradient(w * 0.5, h * 0.25, 10, w * 0.5, h * 0.5, w * 0.7);
+        grad.addColorStop(0, '#0f2547');
+        grad.addColorStop(1, '#040914');
+        heroCtx.fillStyle = grad;
+        heroCtx.fillRect(0, 0, w, h);
+
+        // Posición del Satélite orbital
+        const satX = w * 0.5 + Math.sin(heroTick * 0.7) * (w * 0.24) + pointerOffset.x * 0.5;
+        const satY = h * 0.16 + Math.cos(heroTick * 0.7) * 8;
+
+        // Haz de escaneo espectral desde el satélite hacia la malla
+        const scanGrad = heroCtx.createLinearGradient(satX, satY, w * 0.5, h * 0.72);
+        scanGrad.addColorStop(0, 'rgba(0, 210, 255, 0.35)');
+        scanGrad.addColorStop(1, 'rgba(0, 210, 255, 0.01)');
+        heroCtx.fillStyle = scanGrad;
+        heroCtx.beginPath();
+        heroCtx.moveTo(satX, satY);
+        heroCtx.lineTo(w * 0.22 + pointerOffset.x, h * 0.75);
+        heroCtx.lineTo(w * 0.78 + pointerOffset.x, h * 0.75);
+        heroCtx.closePath();
+        heroCtx.fill();
+
+        // Dibujar Malla Topográfica 3D Isométrica
+        const rows = 14;
+        const cols = 18;
+        const cellW = (w * 0.68) / cols;
+        const cellH = (h * 0.32) / rows;
+        const originX = w * 0.5 + pointerOffset.x;
+        const originY = h * 0.52 + pointerOffset.y;
+
+        const gridPoints = [];
+        for (let r = 0; r <= rows; r++) {
+          const rowPts = [];
+          for (let c = 0; c <= cols; c++) {
+            const nx = c - cols / 2;
+            const ny = r - rows / 2;
+            const elev =
+              Math.sin(c * 0.45 + heroTick * 0.5) * 14 +
+              Math.cos(r * 0.55 - heroTick * 0.4) * 12 +
+              Math.exp(-((nx * nx + ny * ny) / 28)) * 28;
+            const isoX = originX + (nx - ny) * (cellW * 0.72);
+            const isoY = originY + (nx + ny) * (cellH * 0.68) - elev;
+            rowPts.push({ x: isoX, y: isoY, elev });
+          }
+          gridPoints.push(rowPts);
+        }
+
+        // Renderizar celdas y líneas de elevación
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p1 = gridPoints[r][c];
+            const p2 = gridPoints[r][c + 1];
+            const p3 = gridPoints[r + 1][c + 1];
+            const p4 = gridPoints[r + 1][c];
+
+            heroCtx.beginPath();
+            heroCtx.moveTo(p1.x, p1.y);
+            heroCtx.lineTo(p2.x, p2.y);
+            heroCtx.lineTo(p3.x, p3.y);
+            heroCtx.lineTo(p4.x, p4.y);
+            heroCtx.closePath();
+
+            if (heroMode === 1) {
+              // Modo Segmentación IA por elevación/cobertura
+              if (p1.elev > 16) heroCtx.fillStyle = 'rgba(16, 185, 129, 0.42)'; // Bosque/Vegetación
+              else if (p1.elev > 4) heroCtx.fillStyle = 'rgba(0, 210, 255, 0.32)'; // Cultivo/Urbano
+              else heroCtx.fillStyle = 'rgba(59, 130, 246, 0.45)'; // Agua/Humedal
+              heroCtx.fill();
+            }
+
+            heroCtx.strokeStyle = heroMode === 0 ? 'rgba(0, 210, 255, 0.42)' : 'rgba(248, 250, 252, 0.25)';
+            heroCtx.lineWidth = 0.9;
+            heroCtx.stroke();
+          }
+        }
+
+        // Capa flotante de nodos neuronales sobre el terreno
+        if (heroMode === 0) {
+          for (let r = 2; r < rows; r += 4) {
+            for (let c = 2; c < cols; c += 4) {
+              const pt = gridPoints[r][c];
+              const floatY = pt.y - 32 - Math.sin(heroTick + c) * 4;
+              heroCtx.strokeStyle = 'rgba(0, 210, 255, 0.28)';
+              heroCtx.beginPath();
+              heroCtx.moveTo(pt.x, pt.y);
+              heroCtx.lineTo(pt.x, floatY);
+              heroCtx.stroke();
+
+              heroCtx.fillStyle = '#00d2ff';
+              heroCtx.beginPath();
+              heroCtx.arc(pt.x, floatY, 3, 0, Math.PI * 2);
+              heroCtx.fill();
+            }
+          }
+        }
+
+        // Dibujar Satélite estilizado
+        heroCtx.save();
+        heroCtx.translate(satX, satY);
+        // Paneles solares
+        heroCtx.fillStyle = '#0284c7';
+        heroCtx.strokeStyle = '#00d2ff';
+        heroCtx.lineWidth = 1.2;
+        heroCtx.fillRect(-34, -6, 22, 12);
+        heroCtx.strokeRect(-34, -6, 22, 12);
+        heroCtx.fillRect(12, -6, 22, 12);
+        heroCtx.strokeRect(12, -6, 22, 12);
+        // Cuerpo satélite
+        heroCtx.fillStyle = '#f8fafc';
+        heroCtx.fillRect(-8, -9, 16, 18);
+        // Antena inferior
+        heroCtx.beginPath();
+        heroCtx.arc(0, 12, 4, 0, Math.PI);
+        heroCtx.stroke();
+        heroCtx.restore();
+
+        requestAnimationFrame(drawHeroTerrain);
+      }
+      drawHeroTerrain();
+
+      // ---------------------------------------------------------
+      // 4. SECCIÓN 2: PARADIGMAS (ML vs DL vs COMPUTER VISION)
+      // ---------------------------------------------------------
+      const paradigmsData = {
+        ml: {
+          badge: 'APRENDIZAJE AUTOMÁTICO CLÁSICO',
+          title: 'Machine Learning Espacial',
+          desc: 'Utiliza algoritmos estadísticos supervisados y no supervisados sobre vectores de características por píxel o por objeto (bandas espectrales, índices NDVI/NDWI, pendiente y elevación) para clasificar coberturas o predecir variables continuas.',
+          algorithms: ['Random Forest (RF)', 'XGBoost & LightGBM', 'Support Vector Machines (SVM)', 'K-Means / ISODATA'],
+          inputs: 'Tablas de atributos SIG, reflectancia multiespectral Sentinel-2/Landsat, variables topográficas DEM.',
+          useCase: 'Mapeo nacional de uso de suelo (LULC), zonificación agroecológica y modelamiento de susceptibilidad a deslizamientos.'
+        },
+        dl: {
+          badge: 'REDES NEURONALES PROFUNDAS',
+          title: 'Deep Learning Geoespacial',
+          desc: 'Emplea arquitecturas convolucionales (CNN) y Vision Transformers (ViT) que aprenden automáticamente contexto espacial, textura, forma y patrones multiescala directamente desde tensores de imágenes satelitales o nubes de puntos 3D.',
+          algorithms: ['U-Net & DeepLabV3+', 'ResNet / Swin Transformer', 'ConvLSTM (Series Temporales)', 'PointNet++ (Nubes LiDAR)'],
+          inputs: 'Parches (tiles) georreferenciados multibanda (GeoTIFF), series temporales SAR/ópticas y nubes de puntos LAS/LAZ.',
+          useCase: 'Segmentación semántica de deforestación amazónica, extracción de huella de edificios y clasificación de puntos LiDAR.'
+        },
+        cv: {
+          badge: 'PERCEPCIÓN VISUAL DE ALTA RESOLUCIÓN',
+          title: 'Computer Vision en Drones y Satélite VHR',
+          desc: 'Especializada en detectar, localizar mediante cajas delimitadoras (bounding boxes) o segmentar instancias individuales en ortomosaicos de drones (UAV) e imágenes satelitales submétricas (Pléiades, WorldView).',
+          algorithms: ['YOLOv8 / YOLO-NAS', 'Mask R-CNN (Instancias)', 'Segment Anything (SAM-Geo)', 'Faster R-CNN'],
+          inputs: 'Ortomosaicos RGB/multiespectrales UAV (2–5 cm/px), video aéreo georreferenciado e imágenes VHR.',
+          useCase: 'Conteo automático de árboles y cultivos, detección de embarcaciones en minería ilegal, inventario vial y catastro urbano.'
+        }
+      };
+
+      const paradigmContentEl = document.getElementById('paradigm-content');
+      function renderParadigm(key) {
+        const d = paradigmsData[key];
+        paradigmContentEl.innerHTML = `
+          <div class="lg:col-span-7 space-y-4">
+            <span class="px-3 py-1 rounded-full bg-cyber/15 text-cyber font-mono text-xs">${d.badge}</span>
+            <h4 class="text-2xl font-bold text-white">${d.title}</h4>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">${d.desc}</p>
+            <div class="bg-space/75 p-4 rounded-xl border border-slate-800">
+              <span class="text-xs font-mono text-cyan-300 uppercase">Caso Emblemático:</span>
+              <p class="text-sm text-slate-200 mt-1">${d.useCase}</p>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-space/80 p-4 rounded-xl border border-cyber/25">
+              <span class="text-xs font-mono text-cyber uppercase block mb-2.5">Algoritmos Principales</span>
+              <div class="flex flex-wrap gap-2">
+                ${d.algorithms.map(alg => `<span class="px-3 py-1.5 rounded-lg bg-techblue text-cyan-100 text-xs font-mono border border-cyber/30">${alg}</span>`).join('')}
+              </div>
+            </div>
+            <div class="bg-space/80 p-4 rounded-xl border border-slate-800">
+              <span class="text-xs font-mono text-slate-400 uppercase block mb-1">Insumos Geoespaciales</span>
+              <p class="text-xs sm:text-sm text-slate-200">${d.inputs}</p>
+            </div>
+          </div>
+        `;
+      }
+
+      document.querySelectorAll('.paradigm-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.paradigm-tab').forEach(b => {
+            b.className = 'paradigm-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 hover:text-cyber border border-cyber/30 transition';
+          });
+          btn.className = 'paradigm-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyber text-space transition shadow-neon';
+          renderParadigm(btn.dataset.paradigm);
+        });
+      });
+      renderParadigm('ml');
+
+      // ---------------------------------------------------------
+      // 5. SECCIÓN 3: 10 APLICACIONES INTERACTIVAS + MODAL
+      // ---------------------------------------------------------
+      const applicationsList = [
+        {
+          id: 1,
+          cat: 'ambiental',
+          catLabel: 'Ambiental & Bosques',
+          title: 'Clasificación inteligente de imágenes satelitales',
+          short: 'Mapeo automatizado de cobertura y uso de la tierra (LULC) a escala regional.',
+          desc: 'Asignación automatizada de categorías temáticas (bosque primario, cultivos, cuerpos de agua, áreas urbanas, bofedales) mediante firmas espectrales y textura espacial.',
+          sensors: 'Sentinel-2 MSI (10m), Landsat 8/9 OLI (30m), PlanetScope (3m).',
+          models: 'Random Forest, U-Net, Swin Transformer, Google Earth Engine.',
+          latam: 'Generación de mapas anuales de cobertura en la cuenca amazónica y valles interandinos.'
+        },
+        {
+          id: 2,
+          cat: 'ambiental',
+          catLabel: 'Ambiental & Bosques',
+          title: 'Detección de deforestación y cambios de cobertura',
+          short: 'Monitoreo multitemporal de pérdida de bosque y minería aluvial.',
+          desc: 'Comparación automática de pares o series temporales de imágenes ópticas y radar para detectar alertas tempranas de tala ilegal, apertura de trochas y expansión agrícola.',
+          sensors: 'Sentinel-1 SAR (Banda C), Sentinel-2, NICFI Planet Basemaps.',
+          models: 'Siamese CNN, U-Net++ Multitemporal, BFAST + Random Forest.',
+          latam: 'Vigilancia continua en Madre de Dios (Perú), Amazonía brasileña, colombiana y boliviana.'
+        },
+        {
+          id: 3,
+          cat: 'riesgos',
+          catLabel: 'Riesgos & Clima',
+          title: 'Identificación de incendios forestales',
+          short: 'Detección de focos activos y cuantificación de severidad de área quemada.',
+          desc: 'Uso de bandas infrarrojas térmicas y de onda corta (SWIR) junto con redes neuronales para delimitar perímetros quemados y estimar emisiones de carbono.',
+          sensors: 'VIIRS, MODIS, Sentinel-2 (Bandas B8A, B11, B12), GOES-16.',
+          models: 'ResNet-50, XGBoost, índices dNBR + segmentación semántica.',
+          latam: 'Monitoreo de incendios en bosques secos, páramos andinos, el Cerrado y la Chiquitanía.'
+        },
+        {
+          id: 4,
+          cat: 'riesgos',
+          catLabel: 'Riesgos & Clima',
+          title: 'Modelamiento de inundaciones',
+          short: 'Mapeo de láminas de agua bajo nubosidad mediante radar SAR e IA.',
+          desc: 'Segmentación de zonas inundadas combinando retrodispersión de radar (capaz de atravesar nubes) con modelos digitales de elevación e índices topográficos HAND.',
+          sensors: 'Sentinel-1 GRD (VV/VH), ALOS PALSAR, DEM SRTM / TanDEM-X.',
+          models: 'U-Net SAR, LightGBM, redes convolucionales híbridas.',
+          latam: 'Respuesta ante eventos El Niño en la costa norte del Perú, cuenca del Plata y llanuras amazónicas.'
+        },
+        {
+          id: 5,
+          cat: 'riesgos',
+          catLabel: 'Riesgos & Clima',
+          title: 'Predicción de deslizamientos',
+          short: 'Mapas de susceptibilidad a movimientos en masa en zonas montañosas.',
+          desc: 'Integración de factores condicionantes (pendiente, litología, curvatura, distancia a fallas) y desencadenantes (precipitación) para calcular probabilidad espacial de deslizamientos.',
+          sensors: 'DEM de alta resolución, datos de lluvia GPM/CHIRPS, geología SIG.',
+          models: 'XGBoost, Random Forest, Redes Neuronales Artificiales (MLP/CNN).',
+          latam: 'Evaluación de riesgo geotécnico en carreteras y centros poblados de la Cordillera de los Andes.'
+        },
+        {
+          id: 6,
+          cat: 'ambiental',
+          catLabel: 'Ambiental & Bosques',
+          title: 'Análisis de humedad y vegetación',
+          short: 'Agricultura de precisión, estrés hídrico y estimación de rendimiento.',
+          desc: 'Modelamiento predictivo del estado fenológico, clorofila y humedad del suelo integrando índices espectrales (NDVI, NDRE, NDMI) con sensores IoT y vuelos UAV.',
+          sensors: 'Drones multiespectrales (MicaSense), Sentinel-2, SMAP.',
+          models: 'Regresión Random Forest, LSTM, redes neuronales de fusión de datos.',
+          latam: 'Optimización de riego en agroexportación costera (espárragos, paltos, viñedos y caña).'
+        },
+        {
+          id: 7,
+          cat: 'cartografia',
+          catLabel: 'Cartografía & UAV',
+          title: 'Generación automática de cartografía',
+          short: 'Extracción vectorial de redes viales, edificaciones y manzanas catastrales.',
+          desc: 'Conversión automática de ortofotos e imágenes satelitales de alta resolución en capas vectoriales topológicamente limpias (GeoJSON/Shapefile).',
+          sensors: 'Ortomosaicos UAV, imágenes satelitales submétricas (0.3m - 0.5m).',
+          models: 'DeepLabV3+, Mask R-CNN, D-LinkNet (extracción vial).',
+          latam: 'Actualización acelerada de catastros municipales y planes de desarrollo urbano.'
+        },
+        {
+          id: 8,
+          cat: 'cartografia',
+          catLabel: 'Cartografía & UAV',
+          title: 'Modelos digitales de elevación (DEM)',
+          short: 'Filtrado inteligente de nubes de puntos LiDAR y generación de MDT.',
+          desc: 'Clasificación automática de puntos 3D (terreno, vegetación, edificios, líneas eléctricas) y super-resolución de modelos digitales de elevación.',
+          sensors: 'LiDAR aerotransportado, LiDAR UAV, fotogrametría SfM.',
+          models: 'PointNet++, RandLA-Net, Redes Generativas (GAN) para DEM.',
+          latam: 'Estudios hidráulicos, diseño de infraestructura vial y cubicación minera de alta precisión.'
+        },
+        {
+          id: 9,
+          cat: 'cartografia',
+          catLabel: 'Cartografía & UAV',
+          title: 'Detección de objetos en imágenes de drones',
+          short: 'Inventario automático de infraestructura, vehículos, fauna y cultivos.',
+          desc: 'Localización y conteo en tiempo real sobre ortomosaicos o video UAV mediante detectores de visión computacional georreferenciados.',
+          sensors: 'Drones RGB, cámaras térmicas radiométricas.',
+          models: 'YOLOv8, Faster R-CNN, SAHI (Slicing Aided Hyper Inference).',
+          latam: 'Inspección de paneles solares, torres de alta tensión, conteo de palma aceitera y ganado.'
+        },
+        {
+          id: 10,
+          cat: 'riesgos',
+          catLabel: 'Riesgos & Clima',
+          title: 'Predicción y análisis de variables ambientales',
+          short: 'Interpolación espacial inteligente de temperatura, PM2.5 y carbono.',
+          desc: 'Downscaling espacial y modelamiento geoestadístico asistido por IA para estimar calidad del aire, islas de calor urbano y carbono orgánico del suelo.',
+          sensors: 'Sentinel-5P (TROPOMI), MODIS LST, estaciones meteorológicas.',
+          models: 'Regression Kriging + Random Forest, Graph Neural Networks (GNN).',
+          latam: 'Monitoreo de islas de calor en metrópolis como Lima, Bogotá, Santiago y Ciudad de México.'
+        }
+      ];
+
+      const appsGrid = document.getElementById('applications-grid');
+      const appModal = document.getElementById('app-modal');
+
+      function renderApplications(filter = 'all') {
+        const filtered = filter === 'all'
+          ? applicationsList
+          : applicationsList.filter(a => a.cat === filter);
+
+        appsGrid.innerHTML = filtered.map(app => `
+          <article data-app-id="${app.id}" class="app-card glass-panel rounded-2xl p-5 border border-cyber/20 hover:border-cyber hover:-translate-y-1 transition cursor-pointer flex flex-col justify-between group">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-[11px] font-mono text-cyber font-bold">#${String(app.id).padStart(2, '0')}</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-techblue text-cyan-200 border border-cyber/20">${app.catLabel}</span>
+              </div>
+              <h3 class="text-base font-bold text-white group-hover:text-cyber transition leading-snug">
+                ${app.title}
+              </h3>
+              <p class="text-xs text-slate-300 mt-2.5 leading-relaxed">
+                ${app.short}
+              </p>
+            </div>
+            <div class="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-cyan-300">
+              <span>Ver ficha técnica</span>
+              <span class="group-hover:translate-x-1 transition">→</span>
+            </div>
+          </article>
+        `).join('');
+
+        document.querySelectorAll('.app-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const id = Number(card.dataset.appId);
+            const app = applicationsList.find(item => item.id === id);
+            if (!app) return;
+            document.getElementById('modal-category').textContent = app.catLabel;
+            document.getElementById('modal-title').textContent = app.title;
+            document.getElementById('modal-desc').textContent = app.desc;
+            document.getElementById('modal-sensors').textContent = app.sensors;
+            document.getElementById('modal-models').textContent = app.models;
+            document.getElementById('modal-latam').textContent = app.latam;
+            appModal.classList.remove('hidden');
+            appModal.classList.add('flex');
+          });
+        });
+      }
+
+      document.querySelectorAll('.app-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.app-filter-btn').forEach(b => {
+            b.className = 'app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition';
+          });
+          btn.className = 'app-filter-btn px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-cyber text-space transition';
+          renderApplications(btn.dataset.appFilter);
+        });
+      });
+
+      document.getElementById('close-app-modal').addEventListener('click', () => {
+        appModal.classList.add('hidden');
+        appModal.classList.remove('flex');
+      });
+      appModal.addEventListener('click', (e) => {
+        if (e.target === appModal) {
+          appModal.classList.add('hidden');
+          appModal.classList.remove('flex');
+        }
+      });
+      renderApplications('all');
+
+      // ---------------------------------------------------------
+      // 6. SECCIÓN 4: TECNOLOGÍAS Y HERRAMIENTAS
+      // ---------------------------------------------------------
+      const techList = [
+        {
+          cat: 'python',
+          tag: 'LENGUAJE CORE',
+          name: 'Python Geoespacial',
+          desc: 'Ecosistema estándar para ciencia de datos espaciales, automatización SIG y pipelines de aprendizaje profundo.',
+          tools: ['NumPy', 'SciPy', 'Scikit-Learn', 'Xarray', 'Shapely']
+        },
+        {
+          cat: 'sig',
+          tag: 'SIG LIBRE + IA',
+          name: 'QGIS & Plugins IA',
+          desc: 'Integración de modelos ONNX y PyTorch directamente en la interfaz SIG mediante complementos especializados.',
+          tools: ['Deepness', 'SCP Plugin', 'Dzetsaka', 'PyQGIS', 'Orfeo ToolBox']
+        },
+        {
+          cat: 'sig',
+          tag: 'CLOUD GEOSPATIAL',
+          name: 'Google Earth Engine',
+          desc: 'Procesamiento paralelo en la nube de petabytes satelitales con algoritmos ML integrados y exportación a TensorFlow.',
+          tools: ['ee.Classifier', 'RandomForest', 'geemap', 'Sentinel-2', 'Landsat']
+        },
+        {
+          cat: 'sig',
+          tag: 'SIG EMPRESARIAL',
+          name: 'ArcGIS Pro GeoAI',
+          desc: 'Conjunto integral de herramientas de Deep Learning para etiquetado, entrenamiento e inferencia espacial 2D y 3D.',
+          tools: ['arcgis.learn', 'Image Analyst', '3D Analyst', 'Modelos Preentrenados']
+        },
+        {
+          cat: 'dl',
+          tag: 'DEEP LEARNING',
+          name: 'TensorFlow & PyTorch',
+          desc: 'Frameworks líderes para construir, entrenar y desplegar redes neuronales convolucionales y transformers sobre imágenes.',
+          tools: ['TorchGeo', 'Segmentation Models', 'Keras', 'ONNX Runtime']
+        },
+        {
+          cat: 'python',
+          tag: 'I/O RASTER & VECTOR',
+          name: 'Rasterio, GeoPandas & GDAL',
+          desc: 'Motores fundamentales para lectura de GeoTIFF, reproyección de sistemas de coordenadas (CRS) y álgebra vectorial.',
+          tools: ['GDAL/OGR', 'Rasterio', 'GeoPandas', 'Fiona', 'PyProj']
+        },
+        {
+          cat: 'dl',
+          tag: 'ENTORNO CLOUD GPU',
+          name: 'Google Colab',
+          desc: 'Notebooks interactivos en la nube con aceleración GPU/TPU para prototipar modelos GeoAI sin hardware local costoso.',
+          tools: ['Jupyter', 'GPU Tesla T4', 'Google Drive', 'Integración GEE']
+        },
+        {
+          cat: 'dl',
+          tag: 'ARQUITECTURAS IA',
+          name: 'Modelos ML & Deep Learning',
+          desc: 'Arquitecturas probadas en teledetección para segmentación semántica, detección de objetos y series temporales.',
+          tools: ['U-Net', 'Random Forest', 'YOLOv8', 'XGBoost', 'SAM-Geo']
+        }
+      ];
+
+      const techGrid = document.getElementById('tech-grid');
+      function renderTech(filter = 'all') {
+        const filtered = filter === 'all' ? techList : techList.filter(t => t.cat === filter);
+        techGrid.innerHTML = filtered.map(item => `
+          <div class="glass-panel rounded-2xl p-6 border border-cyber/25 hover:border-cyber/60 transition flex flex-col justify-between">
+            <div>
+              <span class="px-2.5 py-1 rounded bg-cyber/15 text-cyber font-mono text-[11px] uppercase">${item.tag}</span>
+              <h3 class="text-lg font-bold text-white mt-3">${item.name}</h3>
+              <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">${item.desc}</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 mt-5 pt-4 border-t border-slate-800">
+              ${item.tools.map(t => `<span class="px-2 py-0.5 rounded bg-space text-cyan-200 border border-slate-700 font-mono text-[11px]">${t}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.querySelectorAll('.tech-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tech-filter-btn').forEach(b => {
+            b.className = 'tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition';
+          });
+          btn.className = 'tech-filter-btn px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-cyber text-space transition';
+          renderTech(btn.dataset.techFilter);
+        });
+      });
+      renderTech('all');
+
+      // ---------------------------------------------------------
+      // 7. SECCIÓN 5: FLUJO DE TRABAJO INTERACTIVO (6 ETAPAS)
+      // ---------------------------------------------------------
+      const pipelineSteps = [
+        {
+          step: 'ETAPA 01 // ADQUISICIÓN E INTEGRACIÓN',
+          title: 'Datos Geoespaciales Multisensor',
+          desc: 'Recopilación de insumos raster, vectoriales y tridimensionales con referencia espacial precisa (CRS / EPSG). Se combinan constelaciones ópticas, radar SAR, vuelos fotogramétricos con drones (UAV), nubes LiDAR y cartografía base.',
+          formats: ['GeoTIFF / COG', 'GeoPackage / GeoJSON', 'LAS / LAZ (LiDAR)', 'NetCDF / Zarr'],
+          bestPractice: 'Verificar siempre la coherencia del Sistema de Referencia de Coordenadas (ej. WGS84 / UTM Zona 18S) y la resolución espacial entre capas.'
+        },
+        {
+          step: 'ETAPA 02 // PREPARACIÓN DE TENSORES',
+          title: 'Preprocesamiento y Aumentación Espacial',
+          desc: 'Corrección atmosférica (reflectancia de superficie), enmascaramiento de nubes y sombras, normalización radiométrica, cálculo de índices espectrales (NDVI, NDWI, NDBI) y generación de teselas (chips/tiles) de 256×256 o 512×512 píxeles.',
+          formats: ['Reflectancia BOA', 'Índices Espectrales', 'Chips 256x256 px', 'Data Augmentation'],
+          bestPractice: 'Aplicar rotaciones de 90° y reflexiones (flips) en los tiles de entrenamiento para lograr invarianza direccional en imágenes aéreas.'
+        },
+        {
+          step: 'ETAPA 03 // APRENDIZAJE DEL MODELO',
+          title: 'Entrenamiento del Modelo de IA',
+          desc: 'División espacialmente estratificada (Train / Validation / Test) para evitar fuga de datos por autocorrelación espacial. Optimización de pesos mediante funciones de pérdida especializadas como Dice Loss, Focal Loss o Cross-Entropy.',
+          formats: ['PyTorch / TensorFlow', 'Dice + CrossEntropy', 'Transfer Learning', 'GPU Acceleration'],
+          bestPractice: 'Separar los conjuntos de entrenamiento y prueba por bloques geográficos distintos para evaluar la verdadera generalización territorial.'
+        },
+        {
+          step: 'ETAPA 04 // DESPLIEGUE TERRITORIAL',
+          title: 'Análisis Espacial e Inferencia',
+          desc: 'Aplicación del modelo entrenado sobre escenas satelitales completas mediante ventanas deslizantes con solapamiento (sliding window) para eliminar artefactos de borde, seguido de filtrado morfológico y vectorización.',
+          formats: ['Inferencia Sliding Window', 'Suavizado Morfológico', 'Poligonización', 'Topología SIG'],
+          bestPractice: 'Utilizar un solapamiento del 25% al 50% entre ventanas de predicción y promediar probabilidades para obtener bordes cartográficos continuos.'
+        },
+        {
+          step: 'ETAPA 05 // CONTROL DE CALIDAD',
+          title: 'Validación Cartográfica y Métricas',
+          desc: 'Evaluación rigurosa frente a verdad terreno (ground truth) independiente mediante matrices de confusión, Índice Kappa, F1-Score, Intersection over Union (IoU) para segmentación y RMSE/R² para variables continuas.',
+          formats: ['IoU (Jaccard)', 'F1-Score & Precision', 'Índice Kappa', 'RMSE / MAE'],
+          bestPractice: 'Reportar métricas desagregadas por clase temática, especialmente en clases minoritarias como cuerpos de agua o infraestructura crítica.'
+        },
+        {
+          step: 'ETAPA 06 // ENTREGA Y DECISIÓN',
+          title: 'Resultados Cartográficos y WebGIS',
+          desc: 'Publicación de mapas temáticos finales, servicios interoperables OGC (WMS/WFS), tableros de indicadores territoriales y reportes técnicos listos para la toma de decisiones en gestión ambiental, catastro o prevención de desastres.',
+          formats: ['Cloud Optimized GeoTIFF', 'Servicios OGC / WebGIS', 'Dashboards SIG', 'Cartografía Oficial'],
+          bestPractice: 'Documentar metadatos completos bajo estándares ISO 19115 detallando fecha de captura, resolución, modelo utilizado e incertidumbre.'
+        }
+      ];
+
+      const pipelinePanel = document.getElementById('pipeline-detail-panel');
+      function renderPipelineStep(idx) {
+        const s = pipelineSteps[idx];
+        pipelinePanel.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div class="lg:col-span-8 space-y-3">
+              <span class="text-xs font-mono text-cyber font-bold">${s.step}</span>
+              <h3 class="text-2xl font-bold text-white">${s.title}</h3>
+              <p class="text-slate-300 text-sm sm:text-base leading-relaxed">${s.desc}</p>
+              <div class="bg-techblue/45 border-l-4 border-cyber p-3.5 rounded-r-xl mt-3">
+                <span class="text-xs font-mono text-cyan-300 font-semibold block">BUENA PRÁCTICA GEOMÁTICA:</span>
+                <p class="text-xs sm:text-sm text-slate-200 mt-1">${s.bestPractice}</p>
+              </div>
+            </div>
+            <div class="lg:col-span-4 bg-space/80 p-5 rounded-xl border border-slate-800 space-y-3">
+              <span class="text-xs font-mono text-cyber uppercase block">Estándares &amp; Componentes</span>
+              <div class="flex flex-wrap gap-2">
+                ${s.formats.map(f => `<span class="px-3 py-1.5 rounded-lg bg-techblue/80 text-cyan-100 text-xs font-mono border border-cyber/30">${f}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      document.querySelectorAll('.pipeline-step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.pipeline-step-btn').forEach(b => {
+            b.className = 'pipeline-step-btn glass-panel p-4 rounded-2xl border border-cyber/25 hover:border-cyber/60 text-left transition relative group';
+            b.querySelector('span').className = 'text-xs font-mono text-slate-400 group-hover:text-cyber font-bold';
+          });
+          btn.className = 'pipeline-step-btn glass-panel p-4 rounded-2xl border-2 border-cyber bg-techblue/60 text-left transition relative group';
+          btn.querySelector('span').className = 'text-xs font-mono text-cyber font-bold';
+          renderPipelineStep(Number(btn.dataset.step));
+        });
+      });
+      renderPipelineStep(0);
+
+      // ---------------------------------------------------------
+      // 8. SECCIÓN 6: CASOS PRÁCTICOS + SIMULADOR CANVAS COMPARADOR
+      // ---------------------------------------------------------
+      const practicalCases = [
+        {
+          badge: 'CASO 01 // CLASIFICACIÓN LULC',
+          title: 'Clasificación de Cobertura Terrestre con Sentinel-2',
+          location: 'Valle del Mantaro, Perú',
+          leftLabel: 'Sentinel-2 RGB (10m)',
+          rightLabel: 'Mapa Clasificado U-Net',
+          desc: 'Segmentación semántica de 4 clases principales (Bosque/Vegetación densa, Cultivos andinos, Cuerpos de agua y Zona urbana) utilizando 10 bandas espectrales de Sentinel-2 Nivel-2A.',
+          metrics: [
+            { label: 'Overall Acc.', val: '94.8%' },
+            { label: 'Mean IoU', val: '0.89' },
+            { label: 'Kappa', val: '0.92' }
+          ],
+          legend: [
+            { color: '#10b981', name: 'Vegetación Densa' },
+            { color: '#eab308', name: 'Áreas Agrícolas' },
+            { color: '#00d2ff', name: 'Cuerpos de Agua' },
+            { color: '#f43f5e', name: 'Infraestructura Urbana' }
+          ],
+          codeLang: 'python // rasterio + pytorch',
+          code: `import rasterio, torch
+# Cargar tile Sentinel-2 (10 bandas, 256x256)
+with rasterio.open("S2_Mantaro_L2A.tif") as src:
+    img = src.read().astype("float32") / 10000.0
+    meta = src.meta
+
+tensor = torch.from_numpy(img).unsqueeze(0)
+model = torch.jit.load("unet_lulc_andes.pt").eval()
+with torch.no_grad():
+    pred_mask = torch.argmax(model(tensor), dim=1).squeeze().numpy()`
+        },
+        {
+          badge: 'CASO 02 // DETECCIÓN DE CAMBIOS',
+          title: 'Detección de Deforestación Multitemporal',
+          location: 'Madre de Dios, Amazonía',
+          leftLabel: 'Bosque Base (T1 - 2022)',
+          rightLabel: 'Alertas Pérdida IA (T2 - 2026)',
+          desc: 'Comparación bitemporal mediante redes Siamesas que detectan apertura de claros por tala y minería aluvial, discriminando cambios fenológicos naturales.',
+          metrics: [
+            { label: 'F1-Score', val: '93.4%' },
+            { label: 'Falsos Pos.', val: '< 2.1%' },
+            { label: 'Escala', val: '10 m/px' }
+          ],
+          legend: [
+            { color: '#065f46', name: 'Bosque Amazónico Intacto' },
+            { color: '#ef4444', name: 'Deforestación Detectada' },
+            { color: '#0284c7', name: 'Río Meándrico' }
+          ],
+          codeLang: 'python // google earth engine',
+          code: `import ee
+ee.Initialize()
+# Composición libre de nubes T1 y T2
+s2_t1 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterDate("2022-06-01","2022-09-30").median()
+s2_t2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterDate("2026-06-01","2026-09-30").median()
+
+# Diferencia espectral + Clasificador Random Forest
+diff = s2_t2.subtract(s2_t1).select(["B4","B8","B11","B12"])
+alertas = diff.classify(trained_rf_model).eq(1)`
+        },
+        {
+          badge: 'CASO 03 // RIESGO HIDROLÓGICO',
+          title: 'Identificación de Áreas Inundables (SAR + DEM)',
+          location: 'Cuenca Piura, Costa Norte',
+          leftLabel: 'Radar Sentinel-1 VV (dB)',
+          rightLabel: 'Máscara Inundación IA',
+          desc: 'Fusión de imágenes radar Sentinel-1 (insensible a nubes durante tormentas) con pendiente derivada del DEM para delimitar zonas anegadas y población expuesta.',
+          metrics: [
+            { label: 'IoU Agua', val: '0.91' },
+            { label: 'Tiempo Proc.', val: '45 seg' },
+            { label: 'Cobertura', val: '100% Nubes' }
+          ],
+          legend: [
+            { color: '#334155', name: 'Terreno Seco' },
+            { color: '#00d2ff', name: 'Lámina de Inundación' },
+            { color: '#f97316', name: 'Zona Crítica Expuesta' }
+          ],
+          codeLang: 'python // xarray + lightgbm',
+          code: `import xarray as xr, joblib
+# Fusión SAR (VV, VH) + índice topográfico HAND
+ds = xr.open_dataset("Piura_SAR_HAND.nc")
+features = ds[["VV_db", "VH_db", "HAND_m", "Slope"]].to_dataframe().dropna()
+
+lgbm_flood = joblib.load("flood_detector_sar.pkl")
+features["flood_prob"] = lgbm_flood.predict_proba(features)[:, 1]`
+        },
+        {
+          badge: 'CASO 04 // MODELAMIENTO AMBIENTAL',
+          title: 'Predicción Espacial de Variables Ambientales',
+          location: 'Área Metropolitana de Lima',
+          leftLabel: 'Estaciones Puntuales',
+          rightLabel: 'Superficie Continua IA',
+          desc: 'Interpolación espacial híbrida (Regression Kriging + Random Forest) integrando temperatura superficial MODIS, densidad urbana e índices de vegetación para mapear islas de calor.',
+          metrics: [
+            { label: 'R² Espacial', val: '0.88' },
+            { label: 'RMSE', val: '0.74 °C' },
+            { label: 'Resolución', val: '100 m' }
+          ],
+          legend: [
+            { color: '#3b82f6', name: 'Confort Térmico (< 21°C)' },
+            { color: '#facc15', name: 'Moderado (21°C - 25°C)' },
+            { color: '#dc2626', name: 'Isla de Calor (> 25°C)' }
+          ],
+          codeLang: 'python // scikit-learn + geopandas',
+          code: `import geopandas as gpd
+from sklearn.ensemble import RandomForestRegressor
+
+gdf = gpd.read_file("estaciones_clima.gpkg")
+X = gdf[["NDVI", "NDBI", "Elevacion", "Dist_Mar"]]
+y = gdf["Temp_Superficial"]
+
+rf = RandomForestRegressor(n_estimators=300, random_state=42).fit(X, y)`
+        },
+        {
+          badge: 'CASO 05 // AGRICULTURA DE PRECISIÓN',
+          title: 'Análisis de NDVI y Estrés Hídrico mediante IA',
+          location: 'Valle de Ica, Agroexportación',
+          leftLabel: 'Ortomosaico UAV RGB',
+          rightLabel: 'Zonificación Vigor NDVI+IA',
+          desc: 'Procesamiento de vuelos dron multiespectrales para segmentar copas de cultivos, calcular vigor vegetativo NDVI/NDRE y detectar anomalías tempranas de riego.',
+          metrics: [
+            { label: 'GSD Dron', val: '3.5 cm' },
+            { label: 'Ahorro Agua', val: '+22%' },
+            { label: 'Precisión', val: '96.1%' }
+          ],
+          legend: [
+            { color: '#16a34a', name: 'Vigor Óptimo (NDVI > 0.7)' },
+            { color: '#eab308', name: 'Estrés Leve (0.4 - 0.7)' },
+            { color: '#ef4444', name: 'Déficit Hídrico (< 0.4)' }
+          ],
+          codeLang: 'python // rasterio + numpy',
+          code: `import rasterio, numpy as np
+with rasterio.open("UAV_Ica_Multispectral.tif") as src:
+    red = src.read(3).astype("float32")
+    nir = src.read(5).astype("float32")
+
+ndvi = np.where((nir + red) == 0, 0, (nir - red) / (nir + red))
+estres_hidrico = (ndvi < 0.42) & (ndvi > 0.15)`
+        }
+      ];
+
+      let currentCaseIdx = 0;
+      let splitRatio = 0.5;
+      const caseCanvas = document.getElementById('case-simulator-canvas');
+      const caseCtx = caseCanvas.getContext('2d');
+      const sliderInput = document.getElementById('case-split-slider');
+      const sliderPctLabel = document.getElementById('slider-pct');
+
+      function updateCaseUI(idx) {
+        currentCaseIdx = idx;
+        const c = practicalCases[idx];
+        document.getElementById('case-badge').textContent = c.badge;
+        document.getElementById('case-title').textContent = c.title;
+        document.getElementById('case-location').textContent = c.location;
+        document.getElementById('case-left-label').textContent = c.leftLabel;
+        document.getElementById('case-right-label').textContent = c.rightLabel;
+        document.getElementById('case-description').textContent = c.desc;
+        document.getElementById('case-code-lang').textContent = c.codeLang;
+        document.getElementById('case-code-block').textContent = c.code;
+
+        document.getElementById('case-metrics').innerHTML = c.metrics.map(m => `
+          <div class="bg-techblue/50 p-2.5 rounded-lg text-center border border-cyber/20">
+            <p class="text-sm sm:text-base font-extrabold text-cyber font-mono">${m.val}</p>
+            <p class="text-[11px] text-slate-400">${m.label}</p>
+          </div>
+        `).join('');
+
+        document.getElementById('case-legend').innerHTML = c.legend.map(l => `
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-space/90 border border-slate-800 text-xs text-slate-200">
+            <span class="w-3 h-3 rounded-sm inline-block" style="background:${l.color}"></span>
+            ${l.name}
+          </span>
+        `).join('');
+
+        drawCaseSimulator();
+      }
+
+      // Renderizado visual comparativo en Canvas para cada caso
+      function drawCaseSimulator() {
+        const rect = caseCanvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        caseCanvas.width = rect.width;
+        caseCanvas.height = rect.height;
+        const w = caseCanvas.width;
+        const h = caseCanvas.height;
+        const splitX = w * splitRatio;
+
+        caseCtx.clearRect(0, 0, w, h);
+
+        // 1. DIBUJAR LADO IZQUIERDO (INSUMO CRUDO / SATÉLITE / RADAR)
+        caseCtx.save();
+        caseCtx.beginPath();
+        caseCtx.rect(0, 0, splitX, h);
+        caseCtx.clip();
+
+        // Fondo base crudo según el caso
+        if (currentCaseIdx === 2) {
+          // Radar SAR escala de grises moteada
+          caseCtx.fillStyle = '#1e293b';
+          caseCtx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 650; i++) {
+            const rx = (i * 73) % w;
+            const ry = (i * 137) % h;
+            caseCtx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.4)';
+            caseCtx.fillRect(rx, ry, 4, 4);
+          }
+        } else {
+          // Imagen óptica satelital / dron natural
+          caseCtx.fillStyle = '#143628';
+          caseCtx.fillRect(0, 0, w, h);
+          // Parcelas naturales tonos tierra/verde
+          caseCtx.fillStyle = '#2d4a2b';
+          caseCtx.fillRect(w * 0.08, h * 0.15, w * 0.35, h * 0.32);
+          caseCtx.fillStyle = '#4a4228';
+          caseCtx.fillRect(w * 0.52, h * 0.2, w * 0.38, h * 0.45);
+          caseCtx.fillStyle = '#334155';
+          caseCtx.fillRect(w * 0.15, h * 0.58, w * 0.28, h * 0.28);
+        }
+
+        // Río / Meandro natural en lado izquierdo
+        caseCtx.strokeStyle = currentCaseIdx === 2 ? '#0f172a' : '#1d4ed8';
+        caseCtx.lineWidth = 22;
+        caseCtx.beginPath();
+        caseCtx.moveTo(0, h * 0.48);
+        caseCtx.bezierCurveTo(w * 0.35, h * 0.25, w * 0.65, h * 0.75, w, h * 0.42);
+        caseCtx.stroke();
+        caseCtx.restore();
+
+        // 2. DIBUJAR LADO DERECHO (RESULTADO PROCESADO POR IA)
+        caseCtx.save();
+        caseCtx.beginPath();
+        caseCtx.rect(splitX, 0, w - splitX, h);
+        caseCtx.clip();
+
+        const c = practicalCases[currentCaseIdx];
+        caseCtx.fillStyle = c.legend[0].color;
+        caseCtx.fillRect(0, 0, w, h);
+
+        // Polígonos clasificados por IA con bordes vectoriales nítidos
+        caseCtx.fillStyle = c.legend[1].color;
+        caseCtx.beginPath();
+        caseCtx.roundRect(w * 0.08, h * 0.15, w * 0.35, h * 0.32, 8);
+        caseCtx.fill();
+
+        caseCtx.beginPath();
+        caseCtx.roundRect(w * 0.52, h * 0.2, w * 0.38, h * 0.45, 8);
+        caseCtx.fill();
+
+        if (c.legend[2]) {
+          caseCtx.fillStyle = c.legend[2].color;
+          caseCtx.beginPath();
+          caseCtx.roundRect(w * 0.15, h * 0.58, w * 0.28, h * 0.28, 8);
+          caseCtx.fill();
+        }
+
+        if (c.legend[3]) {
+          caseCtx.fillStyle = c.legend[3].color;
+          caseCtx.beginPath();
+          caseCtx.roundRect(w * 0.62, h * 0.68, w * 0.24, h * 0.2, 6);
+          caseCtx.fill();
+        }
+
+        // Río segmentado en cian brillante
+        caseCtx.strokeStyle = '#00d2ff';
+        caseCtx.lineWidth = 24;
+        caseCtx.beginPath();
+        caseCtx.moveTo(0, h * 0.48);
+        caseCtx.bezierCurveTo(w * 0.35, h * 0.25, w * 0.65, h * 0.75, w, h * 0.42);
+        caseCtx.stroke();
+
+        // Retícula de segmentación IA sutil
+        caseCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        caseCtx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 32) {
+          caseCtx.beginPath();
+          caseCtx.moveTo(gx, 0);
+          caseCtx.lineTo(gx, h);
+          caseCtx.stroke();
+        }
+        for (let gy = 0; gy < h; gy += 32) {
+          caseCtx.beginPath();
+          caseCtx.moveTo(0, gy);
+          caseCtx.lineTo(w, gy);
+          caseCtx.stroke();
+        }
+        caseCtx.restore();
+
+        // 3. LÍNEA DIVISORIA CENTRAL INTERACTIVA
+        caseCtx.strokeStyle = '#00d2ff';
+        caseCtx.lineWidth = 2.5;
+        caseCtx.beginPath();
+        caseCtx.moveTo(splitX, 0);
+        caseCtx.lineTo(splitX, h);
+        caseCtx.stroke();
+
+        // Manejador circular central
+        caseCtx.fillStyle = '#050b18';
+        caseCtx.strokeStyle = '#00d2ff';
+        caseCtx.lineWidth = 2.5;
+        caseCtx.beginPath();
+        caseCtx.arc(splitX, h / 2, 16, 0, Math.PI * 2);
+        caseCtx.fill();
+        caseCtx.stroke();
+
+        // Flechas internas del manejador
+        caseCtx.fillStyle = '#00d2ff';
+        caseCtx.font = 'bold 12px monospace';
+        caseCtx.textAlign = 'center';
+        caseCtx.textBaseline = 'middle';
+        caseCtx.fillText('◄►', splitX, h / 2);
+      }
+
+      // Eventos del slider y arrastre directo sobre el canvas
+      sliderInput.addEventListener('input', (e) => {
+        splitRatio = Number(e.target.value) / 100;
+        sliderPctLabel.textContent = e.target.value;
+        drawCaseSimulator();
+      });
+
+      let isDraggingSplit = false;
+      function updateSplitFromClientX(clientX) {
+        const rect = caseCanvas.getBoundingClientRect();
+        const ratio = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+        splitRatio = ratio;
+        const pct = Math.round(ratio * 100);
+        sliderInput.value = pct;
+        sliderPctLabel.textContent = pct;
+        drawCaseSimulator();
+      }
+
+      caseCanvas.addEventListener('mousedown', (e) => {
+        isDraggingSplit = true;
+        updateSplitFromClientX(e.clientX);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingSplit) updateSplitFromClientX(e.clientX);
+      });
+      window.addEventListener('mouseup', () => { isDraggingSplit = false; });
+
+      caseCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) updateSplitFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+      caseCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) updateSplitFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+
+      document.querySelectorAll('.case-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.case-tab-btn').forEach(b => {
+            b.className = 'case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-techblue/70 text-slate-200 border border-cyber/30 hover:text-cyber transition';
+          });
+          btn.className = 'case-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-cyber text-space shadow-neon transition';
+          updateCaseUI(Number(btn.dataset.case));
+        });
+      });
+
+      document.getElementById('copy-case-code').addEventListener('click', () => {
+        const codeText = document.getElementById('case-code-block').textContent;
+        copyTextSafe(codeText, 'Código GeoAI copiado al portapapeles.');
+      });
+
+      document.getElementById('share-portal-btn').addEventListener('click', () => {
+        copyTextSafe(window.location.href, 'Enlace de GEOMÁTICA.PE copiado para compartir.');
+      });
+
+      window.addEventListener('resize', drawCaseSimulator);
+      updateCaseUI(0);
+    });
+  </script>
+</body>
+</html>
